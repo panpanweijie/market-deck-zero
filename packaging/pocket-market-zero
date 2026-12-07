@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+# Respect the graphical session. Framebuffer+evdev is selected when no compositor exists.
+if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
+ export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+ for socket in wayland-0 wayland-1; do
+  if [ -S "$XDG_RUNTIME_DIR/$socket" ]; then export WAYLAND_DISPLAY="$socket"; break; fi
+ done
+fi
+ROOT=/usr/share/APPLaunch/apps/pocket-market-zero
+DEV="$HOME/.local/share/pocket-market-zero-dev"
+if [ -f "$DEV/pocket_market/app.py" ]; then ROOT="$DEV"; fi
+cd "$ROOT"
+exec /usr/bin/python3 -m pocket_market.app "$@"

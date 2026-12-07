@@ -1,0 +1,44 @@
+{
+  "app_name": "Market Deck Zero",
+  "package_name": "pocket-market-zero",
+  "version": "0.1.1",
+  "store": {
+    "summary": "US, Hong Kong and A-share watchlists, charts and tilt controls.",
+    "locales": {
+      "zh-CN": {
+        "title": "口袋行情卡",
+        "summary": "美股、港股和 A 股自选看板，支持图表、卡牌和云图体感。",
+        "description": "口袋行情卡是为 Cardputer Zero 设计的自选股看板。支持美股、港股和 A 股，可用实体键盘在自选列表、卡牌和涨跌云图之间切换。\n\n详情页支持近五日、日线、周线、月线和年线，可切换折线与 K 线。开启体感后，可倾斜设备浏览卡牌或在云图中选股。手机与 Zero 连到同一个 Wi-Fi 后，扫码即可添加、删除和重新排序自选股。\n\n支持英文和简体中文，可选择红涨绿跌或绿涨红跌。获取行情需要联网。"
+      }
+    },
+    "description": "Market Deck Zero is a stock watchlist built for Cardputer Zero. Follow US, Hong Kong and mainland China A-share stocks from a keyboard-first watchlist, focus cards, or a color-coded heatmap.\n\nSwitch between line and candlestick charts across 5D, daily, weekly, monthly, and yearly views. Browse cards and navigate the heatmap with optional tilt controls. Scan a QR code to add, remove, or reorder stocks from your phone on the same Wi-Fi network.\n\nSupports English and Simplified Chinese, with selectable red-up or green-up colors. Internet access is required for market data.",
+    "icon": "assets/icon.png",
+    "screenshots": [
+      "assets/previews/store/01-watchlist.png",
+      "assets/previews/store/02-cards.png",
+      "assets/previews/store/03-heatmap.png",
+      "assets/previews/store/04-phone-import.png",
+      "assets/previews/store/05-chart-periods.png",
+      "assets/previews/store/06-chart-styles.png"
+    ],
+    "categories": [
+      "Lifestyle"
+    ],
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": true,
+      "network": true,
+      "additional_hardware": false,
+      "background_service": false,
+      "external_display": false
+    },
+    "author": {
+      "display_name": "panpanweijie",
+      "github": "panpanweijie"
+    },
+    "license": "MIT",
+    "share_code": "PMZ0",
+    "source_repo": "https://github.com/panpanweijie/market-deck-zero"
+  }
+}

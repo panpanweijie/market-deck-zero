@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Market Deck Zero
+Name[zh_CN]=口袋行情卡
+Comment=US, HK and A-share pocket watchlist
+Exec=/usr/bin/pocket-market-zero
+Icon=share/images/pocket-market-zero-v5.png
+Terminal=false
+Sysplause=true
+Categories=Office;Finance;

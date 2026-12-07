@@ -1,0 +1,352 @@
+[
+  {
+    "code": "usKO",
+    "name": "可口可乐",
+    "pinyin": "kekokele",
+    "initials": "kkkl",
+    "aliases": "coca cola;可口可乐公司"
+  },
+  {
+    "code": "usCOKE",
+    "name": "可口可乐装瓶商",
+    "pinyin": "kekokelezhuangpingshang",
+    "initials": "kkklzps",
+    "aliases": "coca cola consolidated;可口可乐瓶装;可口可乐装瓶"
+  },
+  {
+    "code": "usPEP",
+    "name": "百事可乐",
+    "pinyin": "baishikele",
+    "initials": "bskl",
+    "aliases": "百事;pepsi;pepsico"
+  },
+  {
+    "code": "usAAPL",
+    "name": "苹果",
+    "pinyin": "pingguo",
+    "initials": "pg",
+    "aliases": "apple;苹果公司"
+  },
+  {
+    "code": "usMSFT",
+    "name": "微软",
+    "pinyin": "weiruan",
+    "initials": "wr",
+    "aliases": "microsoft"
+  },
+  {
+    "code": "usNVDA",
+    "name": "英伟达",
+    "pinyin": "yingweida",
+    "initials": "ywd",
+    "aliases": "nvidia"
+  },
+  {
+    "code": "usGOOGL",
+    "name": "谷歌 A类",
+    "pinyin": "guge",
+    "initials": "gg",
+    "aliases": "google;alphabet;谷歌"
+  },
+  {
+    "code": "usGOOG",
+    "name": "谷歌 C类",
+    "pinyin": "guge",
+    "initials": "gg",
+    "aliases": "google;alphabet;谷歌"
+  },
+  {
+    "code": "usAMZN",
+    "name": "亚马逊",
+    "pinyin": "yamaxun",
+    "initials": "ymx",
+    "aliases": "amazon"
+  },
+  {
+    "code": "usMETA",
+    "name": "Meta",
+    "pinyin": "yuanyuzhou",
+    "initials": "yyz",
+    "aliases": "facebook;脸书;元宇宙"
+  },
+  {
+    "code": "usTSLA",
+    "name": "特斯拉",
+    "pinyin": "tesila",
+    "initials": "tsl",
+    "aliases": "tesla"
+  },
+  {
+    "code": "usAMD",
+    "name": "超威半导体",
+    "pinyin": "chaoweibandaoti",
+    "initials": "cwbdt",
+    "aliases": "amd;超威;advanced micro devices"
+  },
+  {
+    "code": "usBMNR",
+    "name": "BitMine",
+    "pinyin": "bitmine",
+    "initials": "bmnr",
+    "aliases": "bitmine immersion"
+  },
+  {
+    "code": "usSOUN",
+    "name": "SoundHound AI",
+    "pinyin": "soundhound",
+    "initials": "soun",
+    "aliases": "soundhound ai"
+  },
+  {
+    "code": "usHIMS",
+    "name": "Hims & Hers",
+    "pinyin": "hims",
+    "initials": "hims",
+    "aliases": "hims hers"
+  },
+  {
+    "code": "usRKLB",
+    "name": "火箭实验室",
+    "pinyin": "huojianshiyanshi",
+    "initials": "hjsys",
+    "aliases": "rocket lab;rocketlab"
+  },
+  {
+    "code": "usSPY",
+    "name": "标普500 ETF",
+    "pinyin": "biaopu",
+    "initials": "bp",
+    "aliases": "标普;标普500;sp500;标普ETF"
+  },
+  {
+    "code": "usQQQ",
+    "name": "纳指100 ETF",
+    "pinyin": "nazhi",
+    "initials": "nz",
+    "aliases": "纳指;纳斯达克100;nasdaq100"
+  },
+  {
+    "code": "usVOO",
+    "name": "标普500 ETF Vanguard",
+    "pinyin": "biaopu",
+    "initials": "bp",
+    "aliases": "标普;标普500;vanguard"
+  },
+  {
+    "code": "usDIA",
+    "name": "道琼斯 ETF",
+    "pinyin": "daoqiongsi",
+    "initials": "dqs",
+    "aliases": "道指;dow jones"
+  },
+  {
+    "code": "usIWM",
+    "name": "罗素2000 ETF",
+    "pinyin": "luosu",
+    "initials": "ls",
+    "aliases": "罗素;罗素2000;russell2000"
+  },
+  {
+    "code": "usIBIT",
+    "name": "比特币 ETF",
+    "pinyin": "bitebi",
+    "initials": "btb",
+    "aliases": "比特币;bitcoin;ishares bitcoin"
+  },
+  {
+    "code": "usBABA",
+    "name": "阿里巴巴 美股",
+    "pinyin": "alibaba",
+    "initials": "albb",
+    "aliases": "阿里;阿里巴巴;alibaba"
+  },
+  {
+    "code": "usJD",
+    "name": "京东 美股",
+    "pinyin": "jingdong",
+    "initials": "jd",
+    "aliases": "京东;jd com"
+  },
+  {
+    "code": "usBIDU",
+    "name": "百度 美股",
+    "pinyin": "baidu",
+    "initials": "bd",
+    "aliases": "百度"
+  },
+  {
+    "code": "usPDD",
+    "name": "拼多多",
+    "pinyin": "pinduoduo",
+    "initials": "pdd",
+    "aliases": "pdd holdings"
+  },
+  {
+    "code": "usNIO",
+    "name": "蔚来 美股",
+    "pinyin": "weilai",
+    "initials": "wl",
+    "aliases": "蔚来;nio"
+  },
+  {
+    "code": "usBILI",
+    "name": "哔哩哔哩 美股",
+    "pinyin": "bilibili",
+    "initials": "blbl",
+    "aliases": "哔哩哔哩;bilibili;b站"
+  },
+  {
+    "code": "usBRK.B",
+    "name": "伯克希尔 B类",
+    "pinyin": "bokexier",
+    "initials": "bkxe",
+    "aliases": "伯克希尔;berkshire hathaway"
+  },
+  {
+    "code": "hk00700",
+    "name": "腾讯控股",
+    "pinyin": "tengxun",
+    "initials": "tx",
+    "aliases": "腾讯;tengxunkonggu;txkg;tencent"
+  },
+  {
+    "code": "hk09988",
+    "name": "阿里巴巴-W",
+    "pinyin": "alibaba",
+    "initials": "albb",
+    "aliases": "阿里巴巴;阿里;alibaba"
+  },
+  {
+    "code": "hk01810",
+    "name": "小米集团-W",
+    "pinyin": "xiaomi",
+    "initials": "xm",
+    "aliases": "小米;小米集团;xiaomijituan;xmjt"
+  },
+  {
+    "code": "hk03690",
+    "name": "美团-W",
+    "pinyin": "meituan",
+    "initials": "mt",
+    "aliases": "美团;meituan"
+  },
+  {
+    "code": "hk09618",
+    "name": "京东集团-SW",
+    "pinyin": "jingdong",
+    "initials": "jd",
+    "aliases": "京东;京东集团"
+  },
+  {
+    "code": "hk09888",
+    "name": "百度集团-SW",
+    "pinyin": "baidu",
+    "initials": "bd",
+    "aliases": "百度;百度集团"
+  },
+  {
+    "code": "hk09626",
+    "name": "哔哩哔哩-W",
+    "pinyin": "bilibili",
+    "initials": "blbl",
+    "aliases": "哔哩哔哩;bilibili;b站"
+  },
+  {
+    "code": "hk00981",
+    "name": "中芯国际",
+    "pinyin": "zhongxinguoji",
+    "initials": "zxgj",
+    "aliases": "中芯;smic"
+  },
+  {
+    "code": "hk02318",
+    "name": "中国平安 港股",
+    "pinyin": "zhongguopingan",
+    "initials": "zgpa",
+    "aliases": "中国平安;平安;pingan"
+  },
+  {
+    "code": "hk01024",
+    "name": "快手-W",
+    "pinyin": "kuaishou",
+    "initials": "ks",
+    "aliases": "快手;kuaishou"
+  },
+  {
+    "code": "hk09999",
+    "name": "网易-S",
+    "pinyin": "wangyi",
+    "initials": "wy",
+    "aliases": "网易;netease"
+  },
+  {
+    "code": "sh600519",
+    "name": "贵州茅台",
+    "pinyin": "guizhoumaotai",
+    "initials": "gzmt",
+    "aliases": "茅台;maotai;mt"
+  },
+  {
+    "code": "sh601318",
+    "name": "中国平安",
+    "pinyin": "zhongguopingan",
+    "initials": "zgpa",
+    "aliases": "平安;pingan"
+  },
+  {
+    "code": "sz300750",
+    "name": "宁德时代",
+    "pinyin": "ningdeshidai",
+    "initials": "ndsd",
+    "aliases": "宁德;catl"
+  },
+  {
+    "code": "sz159934",
+    "name": "黄金ETF易方达",
+    "pinyin": "huangjinetf",
+    "initials": "hjetf",
+    "aliases": "黄金ETF;黄金;huangjin;hj;易方达黄金"
+  },
+  {
+    "code": "sh518880",
+    "name": "黄金ETF华安",
+    "pinyin": "huangjinetf",
+    "initials": "hjetf",
+    "aliases": "黄金ETF;黄金;huangjin;hj;华安黄金"
+  },
+  {
+    "code": "sz000001",
+    "name": "平安银行",
+    "pinyin": "pinganyinhang",
+    "initials": "payh",
+    "aliases": "平安银行;payh"
+  },
+  {
+    "code": "sz002594",
+    "name": "比亚迪",
+    "pinyin": "biyadi",
+    "initials": "byd",
+    "aliases": "比亚迪;byd"
+  },
+  {
+    "code": "sh600036",
+    "name": "招商银行",
+    "pinyin": "zhaoshangyinhang",
+    "initials": "zsyh",
+    "aliases": "招商;招行;zhaohang;zh"
+  },
+  {
+    "code": "sh000001",
+    "name": "上证指数",
+    "pinyin": "shangzhengzhishu",
+    "initials": "szzs",
+    "aliases": "上证;上证综指;shangzheng"
+  },
+  {
+    "code": "sz399001",
+    "name": "深证成指",
+    "pinyin": "shenzhengchengzhi",
+    "initials": "szcz",
+    "aliases": "深证;深成指;shenzheng"
+  }
+]
