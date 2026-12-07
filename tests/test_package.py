@@ -26,5 +26,7 @@ class PackageTest(unittest.TestCase):
     if member.isdir():self.assertEqual(member.mode,0o755)
    for n in names:
     if not tar.getmember(n).isfile():continue
-    raw=tar.extractfile(n).read();self.assertNotIn(b'/Users/yoyo1',raw);self.assertNotIn(b'xiaopanzi@',raw)
+    raw=tar.extractfile(n).read()
+    self.assertNotIn(str(ROOT).encode(),raw)
+    self.assertNotIn(str(Path.home()).encode(),raw)
 if __name__=='__main__':unittest.main()

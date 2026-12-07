@@ -34,11 +34,9 @@
       "external_display": false
     },
     "author": {
-      "display_name": "panpanweijie",
-      "github": "panpanweijie"
+      "display_name": "Market Deck Zero"
     },
     "license": "MIT",
-    "share_code": "PMZ0",
-    "source_repo": "https://github.com/panpanweijie/market-deck-zero"
+    "share_code": "PMZ0"
   }
 }

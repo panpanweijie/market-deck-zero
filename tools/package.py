@@ -21,7 +21,7 @@ Version: {VERSION}
 Section: utils
 Priority: optional
 Architecture: all
-Maintainer: panpanweijie
+Maintainer: Market Deck Zero
 Installed-Size: {sum(len(v[0]) for v in files.values())//1024+1}
 Depends: python3 (>= 3.9), python3-pygame, python3-qrcode, python3-evdev, fonts-noto-cjk, fonts-dejavu-core, ca-certificates, tzdata, network-manager
 Description: Market Deck Zero stock watchlist for CardputerZero
