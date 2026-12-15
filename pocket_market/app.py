@@ -19,8 +19,8 @@ class App:
  def __init__(self,config=None,scale=1,headless=False,backend='auto'):
   self.store=Store(config);self.hw=Hardware();self.network=NetworkManager();self.wifi_aps=[];self.wifi_cursor=0;self.wifi_status='';self.wifi_ssid='';self.wifi_password='';self.wifi_hidden=False;self.wifi_scan_at=0;self.motion=Motion();self.heat_tilt=HeatmapTilt();self.view=View();self.jobs=Jobs();self.phone=PhoneManager();self.feed=MarketFeed()
   self.codes=list(self.store.codes);self.quotes={c:Quote(c,name=ALIAS.get(c,{}).get('name','')) for c in self.codes}
-  self.page='list';self.return_page='list';self.stack=[];self.selected=0;self.position=0.;self.target=0.;self.restart=False;self.card_key=None;self.card_pressed_at=0.;self.card_velocity=0.;self.running=True;self.sleeping=False;self.dimmed=False;self.dirty=True
-  self.last_activity=time.monotonic();self.menu_cursor=0;self.manage_cursor=0;self.heat_zoom=0;self.heat_previous=None;self.heat_origin=(0.,0.);self.heat_moved_at=0.;self.heat_manual_until=0.;self.period=0;self.zoom=1500;self.zoom_by_period=[1500,60,60,24,30];self.chart_cache=OrderedDict();self.chart_attempt={};self.chart_errors={};self.chart_force=set();self.query='';self.hits=[];self.search_cursor=0;self.cn=True;self.search_status='';self.search_ticket=''
+  self.page='list';self.return_page='list';self.stack=[];self.selected=0;self.position=0.;self.target=0.;self.restart=False;self.card_key=None;self.card_pressed_at=0.;self.card_velocity=0.;self.card_slide=None;self.running=True;self.sleeping=False;self.dimmed=False;self.dirty=True
+  self.last_activity=time.monotonic();self.menu_cursor=0;self.manage_cursor=0;self.heat_zoom=0;self.heat_previous=None;self.heat_origin=(0.,0.);self.heat_moved_at=0.;self.heat_manual_until=0.;self.heat_scan_at=0.;self.period=0;self.zoom=1500;self.zoom_by_period=[1500,60,60,24,30];self.chart_cache=OrderedDict();self.chart_attempt={};self.chart_errors={};self.chart_force=set();self.query='';self.hits=[];self.search_cursor=0;self.cn=True;self.search_status='';self.search_ticket=''
   self.words=json.loads((ROOT/'assets/pinyin.json').read_text(encoding='utf-8'));self.candidate_page=0;self.phone_status='';self.feed_attempt=0;self.pre_attempt={};self.quote_attempt={};self.boundary_at=0;self.boundary_direction=0;self.escape_since=None;self.toast='';self.toast_until=0;self.tilt_supported=self.hw.imu is not None
   self.ignore_text=False;self.command_keys=set();self.tilt_step=0;self.tilt_samples=[];self.tilt_buffer=deque(maxlen=10);self.motion.configure(self.store.settings.get('motion_axis',0),self.store.settings.get('motion_sign',1));self.scale=scale;self.headless=headless;self.display=Display(scale,headless,backend);self.hw.light(self.store.settings['brightness'])
   self.guide_first_network()
@@ -31,6 +31,7 @@ class App:
   try:self.store.save()
   except OSError:self.notify('Settings not saved')
  def refresh(self):
+  self.heat_scan_at=0.
   for c in self.visible_codes():self.quote_attempt[c]=-999;self.pre_attempt[c]=-999
   if self.page=='chart':
    period=PERIODS[self.period];key=(self.current_code(),period);self.chart_force.add(key);self.chart_errors.pop(key,None)
@@ -50,7 +51,7 @@ class App:
   self.dirty=True;current=self.current_code();self.store.replace(codes);self.codes=list(self.store.codes)
   self.quotes={c:self.quotes.get(c,Quote(c,name=ALIAS.get(c,{}).get('name') or self.phone.extra_names.get(c,''))) for c in self.codes}
   self.selected=self.codes.index(current) if current in self.codes else min(self.selected,max(0,len(self.codes)-1))
-  self.position=self.target=float(self.selected);self.heat_previous=None;self.jobs.cancel()
+  self.position=self.target=float(self.selected);self.card_slide=None;self.heat_previous=None;self.jobs.cancel()
   self.chart_errors={k:v for k,v in self.chart_errors.items() if k[0] in self.quotes};self.chart_attempt={k:v for k,v in self.chart_attempt.items() if k[0] in self.quotes}
   self.chart_cache=OrderedDict((k,v) for k,v in self.chart_cache.items() if k[0] in self.quotes);self.refresh()
  def open(self,page):
@@ -63,8 +64,10 @@ class App:
   if page=='manage':self.manage_cursor=0
   if page=='heatmap':
    self.heat_zoom=0;self.heat_previous=None;self.heat_tilt.reset()
+   self.heat_manual_until=0.;self.heat_scan_at=time.monotonic()+.12
   if page=='wifi':self.scan_wifi()
-  if page=='cards':self.boundary_at=0;self.position=self.target=float(self.selected);self.motion.reset(self.position)
+  if page=='cards':
+   self.boundary_at=0;self.position=self.target=float(self.selected);self.card_slide=None;self.motion.reset(self.position)
  def back(self):
   self.dirty=True
   if self.page=='phone':self.phone.stop()
@@ -74,13 +77,17 @@ class App:
   if self.page=='search' and self.query and not self.hits:self.query='';self.search_status='';return
   self.page=self.stack.pop() if self.stack else 'list'
   if self.page=='chart' and not self.codes:self.page='list'
-  if self.page=='heatmap':self.heat_previous=None;self.heat_tilt.reset()
+  if self.page=='heatmap':
+   self.heat_previous=None;self.heat_tilt.reset();self.heat_manual_until=0.
+   self.heat_scan_at=time.monotonic()+.12
  def step(self,direction):
   if self.page in ('list','cards','chart','heatmap'):
    if not self.codes:return
    old=self.selected;self.selected=(self.selected+direction)%len(self.codes)
    if self.page!='cards' and len(self.codes)>1 and not 0<=old+direction<len(self.codes):self.show_boundary(direction)
-   if self.page=='cards':self.target+=direction;self.motion.reset(self.target)
+   if self.page=='cards':
+    self.target+=direction;self.motion.reset(self.target)
+    if not self.store.settings['motion']:self.card_slide=(self.position,0.)
   elif self.page=='manage':self.manage_cursor=max(0,min(3,self.manage_cursor+direction))
   elif self.page=='settings':
    count=len(self.setting_rows())
@@ -110,6 +117,10 @@ class App:
   self.heat_origin=origin
   self.heat_previous,self.selected=self.selected,index
   self.heat_moved_at=now;self.dirty=True
+ def center_card(self):
+  self.card_slide=None
+  self.target=float(math.floor(self.position+.5))
+  self.motion.reset(self.target)
  def toggle_tilt(self):
   if not self.tilt_supported:self.notify('IMU unavailable');return
   settings=self.store.settings
@@ -117,7 +128,8 @@ class App:
   settings[field]=not settings[field];self.save_settings()
   if field=='heat_motion':
    self.heat_tilt.reset();self.heat_manual_until=0.
-  else:self.motion.reset(self.position)
+  elif settings['motion']:self.motion.reset(self.position)
+  else:self.center_card()
   self.dirty=True
  def candidates(self):
   if not self.cn or not self.query or self.hits:return []
@@ -203,7 +215,9 @@ class App:
    if not self.tilt_supported:self.notify('IMU not exposed by this system');return
    if not s.get('motion_calibrated'):
     self.start_tilt_setup();return
-   s['motion']=not s['motion'];self.motion.reset(self.position)
+   s['motion']=not s['motion']
+   if not s['motion'] and 'cards' in self.stack:self.center_card()
+   else:self.motion.reset(self.position)
   if label=='Local time zone':
    zones=['Asia/Shanghai','Asia/Hong_Kong','America/New_York','Europe/London','Asia/Tokyo']
    s['timezone']=zones[(zones.index(s['timezone'])+1)%len(zones)] if s['timezone'] in zones else zones[0]
@@ -281,8 +295,8 @@ class App:
     self.heat_manual_until=time.monotonic()+.18
     self.heat_tilt.stop()
     self.move_heatmap(*directions[key]);return
-   if key==pg.K_5:self.heat_zoom=min(len(heatmap_levels(len(self.codes)))-1,self.heat_zoom+1);self.heat_previous=None;return
-   if key==pg.K_7:self.heat_zoom=max(0,self.heat_zoom-1);self.heat_previous=None;return
+   if key==pg.K_5:self.heat_zoom=min(len(heatmap_levels(len(self.codes)))-1,self.heat_zoom+1);self.heat_previous=None;self.heat_scan_at=0.;return
+   if key==pg.K_7:self.heat_zoom=max(0,self.heat_zoom-1);self.heat_previous=None;self.heat_scan_at=0.;return
   if self.page in ('cards','heatmap') and key==pg.K_8:self.toggle_tilt();return
   if self.page=='chart' and key in (pg.K_5,pg.K_7):
    self.zoom=max(5,min(1500,int(self.zoom*(.7 if key==pg.K_5 else 1.4))));return
@@ -387,18 +401,25 @@ class App:
    self.phone.update(self.codes,{c:q.name for c,q in self.quotes.items()})
    return
   if self.page not in ('list','cards','chart','heatmap'):return
+  heatmap=self.page=='heatmap'
+  if heatmap:
+   # Poll completions above every frame, but start new work between moves.
+   animating=self.heat_previous is not None and now-self.heat_moved_at<HEATMAP_TRANSITION_SECONDS
+   if animating or now<self.heat_scan_at:return
+   self.heat_scan_at=now+.15
   interval=self.store.settings['interval'];visible=self.visible_codes();due=[c for c in visible if now-self.quote_attempt.get(c,-999)>(max(interval,60) if self.store.settings['eco'] and self.feed.phase(c) in ('CLOSED','LUNCH') else interval)]
-  if self.page=='heatmap':
-   due=sorted(due,key=lambda code:self.quote_attempt.get(code,-999))[:32]
-  if due and len(self.jobs.pending)<3:
+  if heatmap:
+   due=[] if any(key[0]=='quotes' for key in self.jobs.pending) else sorted(due,key=lambda code:self.quote_attempt.get(code,-999))[:32]
+  if due and len(self.jobs.pending)<3 and self.jobs.submit(('quotes',tuple(due)),quote_batch,due):
    for c in due:self.quote_attempt[c]=now
-   self.jobs.submit(('quotes',tuple(due)),quote_batch,due)
   if now-self.feed_attempt>120 and len(self.jobs.pending)<3:self.feed_attempt=now;self.jobs.submit(('market',),market_feed)
   if self.page=='chart' and self.codes:
    self.request_chart(self.current_code(),PERIODS[self.period],now,60)
-  for code in (visible if self.page!='heatmap' else []):
-   if self.feed.phase(code)=='PRE' and now-self.pre_attempt.get(code,-999)>interval and len(self.jobs.pending)<3:
-    self.pre_attempt[code]=now;self.jobs.submit(('pre',code),premarket,self.quotes[code])
+  if not heatmap:
+   for code in visible:
+    if len(self.jobs.pending)>=3:break
+    if now-self.pre_attempt.get(code,-999)>interval and self.feed.phase(code)=='PRE':
+     if self.jobs.submit(('pre',code),premarket,self.quotes[code]):self.pre_attempt[code]=now
   # Adjacent quotes load even during movement, without delaying visible requests.
   if self.codes and len(self.jobs.pending)<2 and not self.store.settings['eco']:
    neighbors=[self.codes[(self.selected+d)%len(self.codes)] for d in (-1,1)]
@@ -423,7 +444,7 @@ class App:
   elif self.page=='heatmap':
    progress=min(1.,(time.monotonic()-self.heat_moved_at)/HEATMAP_TRANSITION_SECONDS)
    surface=self.view.heatmap(self.codes,self.quotes,self.selected,self.heat_zoom,
-    previous=self.heat_previous,progress=progress,origin=self.heat_origin if self.heat_previous is not None else None,tilt=('ON' if self.store.settings['heat_motion'] else 'OFF') if self.tilt_supported else 'N/A',**status)
+    previous=self.heat_previous,progress=progress,origin=self.heat_origin if self.heat_previous is not None else None,driving=self.heat_tilt.driving,tilt=('ON' if self.store.settings['heat_motion'] else 'OFF') if self.tilt_supported else 'N/A',**status)
   elif self.page=='chart' and self.codes:
    cached=self.chart_cache.get((self.current_code(),PERIODS[self.period]));surface=self.view.chart(self.quotes[self.current_code()],cached[1] if cached else [],PERIODS[self.period],self.store.settings['line'],self.zoom,self.feed,**status)
    error=self.chart_errors.get((self.current_code(),PERIODS[self.period]))
@@ -475,7 +496,7 @@ class App:
   if e.type==pg.KEYUP:
    if e.key==self.card_key:
     if self.page=='cards' and time.monotonic()-self.card_pressed_at>=.35:
-     self.target=math.floor(self.position+.5);self.motion.reset(self.target)
+     self.center_card()
     self.card_key=None;self.card_velocity=0.
    if e.key in self.command_keys:self.command_keys.discard(e.key);self.ignore_text=False
    return
@@ -504,6 +525,37 @@ class App:
   if was_asleep or opened_input:self.ignore_text=text
   if text and self.ignore_text:self.command_keys.add(e.key)
   if not editing and e.key not in navigation:self.command_keys.add(e.key)
+ def tick_cards(self,now,dt):
+  before=self.position
+  held=now-self.card_pressed_at
+  tilting=self.card_key is None and len(self.codes)>1 and self.store.settings['motion'] and self.tilt_supported
+  if self.card_key is not None and held>=.35 and len(self.codes)>1:
+   self.card_slide=None
+   speed=self.card_direction*(4+4*min(1.,(held-.35)/1.2))
+   self.card_velocity+=(speed-self.card_velocity)*(1-math.exp(-dt/.09))
+   self.position+=self.card_velocity*dt;self.target=self.position
+   self.last_activity=now
+  elif self.card_slide is not None:
+   start,elapsed=self.card_slide
+   elapsed+=dt
+   progress=min(1.,elapsed/.30)
+   eased=progress*progress*(3-2*progress)
+   self.position=start+(self.target-start)*eased
+   self.card_slide=(start,elapsed) if progress<1. else None
+  else:
+   if tilting:
+    moved=self.motion.update(self.hw.acceleration(),self.target,dt)
+    if abs(moved-self.target)>.001:self.last_activity=now
+    self.target=moved
+   response=24 if tilting else 13
+   self.position+=(1-math.exp(-dt*response))*(self.target-self.position)
+   if abs(self.target-self.position)<.003:self.position=self.target
+  if self.position!=before:self.dirty=True
+  if self.codes:
+   old_index=math.floor(before+.5);new_index=math.floor(self.position+.5)
+   if len(self.codes)>1 and old_index//len(self.codes)!=new_index//len(self.codes):
+    self.show_boundary(1 if new_index>old_index else -1)
+   self.selected=new_index%len(self.codes)
  def run(self,frames=0,screenshot=None):
   clock=pg.time.Clock();last=time.monotonic();count=0;drawn_second=None;last_feedback=(False,False)
   try:
@@ -520,31 +572,14 @@ class App:
      if sample:self.tilt_buffer.append(sample)
     if self.page!='cards' or self.sleeping:
      self.card_key=None;self.card_velocity=0.
-    if self.page=='cards' and not self.sleeping:
-     before=self.position
-     held=now-self.card_pressed_at
-     if self.card_key is not None and held>=.35 and len(self.codes)>1:
-      speed=self.card_direction*(4+4*min(1.,(held-.35)/1.2))
-      self.card_velocity+=(speed-self.card_velocity)*(1-math.exp(-dt/.09))
-      self.position+=self.card_velocity*dt;self.target=self.position
-      self.last_activity=now
-     elif self.card_key is None and len(self.codes)>1 and self.store.settings['motion'] and self.tilt_supported:
-      moved=self.motion.update(self.hw.acceleration(),self.target,dt)
-      if abs(moved-self.target)>.001:self.last_activity=now
-      self.target=moved
-     self.position+=(1-math.exp(-dt*27))*(self.target-self.position)
-     if abs(self.target-self.position)<.001:self.position=self.target
-     if abs(before-self.position)>.0005:self.dirty=True
-     if self.codes:
-      old_index=math.floor(before+.5);new_index=math.floor(self.position+.5)
-      if len(self.codes)>1 and old_index//len(self.codes)!=new_index//len(self.codes):
-       self.show_boundary(1 if new_index>old_index else -1)
-      self.selected=new_index%len(self.codes)
+    if self.page=='cards' and not self.sleeping:self.tick_cards(now,dt)
     settings=self.store.settings
     heat_tracking=(self.page=='heatmap' and len(self.codes)>1 and not self.sleeping
                    and self.escape_since is None and self.tilt_supported and settings['heat_motion'])
     if heat_tracking and now>=self.heat_manual_until:
+     was_driving=self.heat_tilt.driving
      direction=self.heat_tilt.update(self.hw.acceleration(),dt,self.motion.axis,self.motion.sign)
+     if was_driving!=self.heat_tilt.driving:self.dirty=True
      if direction:
       self.move_heatmap(*direction);self.last_activity=now
     heat_animating=self.page=='heatmap' and self.heat_previous is not None
@@ -571,7 +606,7 @@ class App:
     count+=1
     if frames and count>=frames:break
     tracking=self.escape_since is not None or heat_tracking or heat_animating or self.page=='tilt-setup' or (self.page=='cards' and (
-     self.card_key is not None or abs(self.target-self.position)>.001 or
+     self.card_key is not None or self.card_slide is not None or abs(self.target-self.position)>.001 or
      (self.tilt_supported and self.store.settings['motion'])))
     clock.tick(10 if self.sleeping else 30 if tracking else 15)
    if screenshot:pg.image.save(self.view.surface,screenshot)

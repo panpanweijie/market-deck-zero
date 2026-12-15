@@ -1,7 +1,7 @@
 """Deterministic Debian archive, built on macOS without dpkg or a cross compiler."""
 from pathlib import Path
 import hashlib,io,json,tarfile,time
-ROOT=Path(__file__).resolve().parents[1];VERSION='0.1.1';PACKAGE='pocket-market-zero';epoch=1795392000
+ROOT=Path(__file__).resolve().parents[1];VERSION='0.1.2';PACKAGE='pocket-market-zero';epoch=1795392000
 assert json.loads((ROOT/'app-builder.json').read_text())['version']==VERSION,'Package metadata version mismatch'
 assert ('\"'+VERSION+'\"') in (ROOT/'pocket_market/__init__.py').read_text(),'Runtime version mismatch'
 files={}
@@ -21,7 +21,7 @@ Version: {VERSION}
 Section: utils
 Priority: optional
 Architecture: all
-Maintainer: Market Deck Zero
+Maintainer: panpanweijie
 Installed-Size: {sum(len(v[0]) for v in files.values())//1024+1}
 Depends: python3 (>= 3.9), python3-pygame, python3-qrcode, python3-evdev, fonts-noto-cjk, fonts-dejavu-core, ca-certificates, tzdata, network-manager
 Description: Market Deck Zero stock watchlist for CardputerZero

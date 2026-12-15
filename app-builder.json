@@ -1,7 +1,7 @@
 {
   "app_name": "Market Deck Zero",
   "package_name": "pocket-market-zero",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "store": {
     "summary": "US, Hong Kong and A-share watchlists, charts and tilt controls.",
     "locales": {
@@ -37,6 +37,6 @@
       "display_name": "Market Deck Zero"
     },
     "license": "MIT",
-    "share_code": "PMZ0"
+    "share_code": "PWJJ"
   }
 }

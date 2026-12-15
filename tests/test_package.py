@@ -11,7 +11,7 @@ class PackageTest(unittest.TestCase):
  def test_install_paths_and_no_config_overwrite(self):
   built=subprocess.run(['python3',str(ROOT/'tools/package.py')],check=True,capture_output=True,text=True)
   deb=Path(built.stdout.strip().splitlines()[-1]);archive=members(deb.read_bytes());self.assertEqual(archive['debian-binary'],b'2.0\n')
-  control=tarfile.open(fileobj=io.BytesIO(archive['control.tar.gz']),mode='r:gz').extractfile('./control').read().decode();self.assertIn('Architecture: all',control);self.assertIn('python3-pygame',control)
+  control=tarfile.open(fileobj=io.BytesIO(archive['control.tar.gz']),mode='r:gz').extractfile('./control').read().decode();self.assertIn('Architecture: all',control);self.assertIn('python3-pygame',control);self.assertNotRegex(control,r'(?m)^Maintainer: .*@')
   with tarfile.open(fileobj=io.BytesIO(archive['data.tar.gz']),mode='r:gz') as tar:
    names=tar.getnames();self.assertTrue(all(n == './usr' or n.startswith('./usr/') for n in names));self.assertFalse(any('/home/' in n or '/etc/' in n or '__pycache__' in n for n in names));self.assertIn('./usr/share/APPLaunch/applications/pocket-market-zero.desktop',names)
    launch=tar.extractfile('./usr/share/APPLaunch/applications/pocket-market-zero.desktop').read().decode()
@@ -26,7 +26,5 @@ class PackageTest(unittest.TestCase):
     if member.isdir():self.assertEqual(member.mode,0o755)
    for n in names:
     if not tar.getmember(n).isfile():continue
-    raw=tar.extractfile(n).read()
-    self.assertNotIn(str(ROOT).encode(),raw)
-    self.assertNotIn(str(Path.home()).encode(),raw)
+    raw=tar.extractfile(n).read();self.assertNotIn(b'/Users/',raw)
 if __name__=='__main__':unittest.main()

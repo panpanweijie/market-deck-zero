@@ -6,9 +6,9 @@ from pathlib import Path
 os.environ['PYGAME_HIDE_SUPPORT_PROMPT']='1'
 import pygame as pg
 from .locale import translate
-from .layout import ESC_EXIT_SECONDS,chart_ticks,heatmap_pan,heatmap_shape,heatmap_viewport,readable_candles,sessions
+from .layout import ESC_EXIT_SECONDS,HEATMAP_CLIP,chart_ticks,heatmap_pan,heatmap_tiles,heatmap_viewport,readable_candles,sessions
 from .domain import MarketFeed,quote_status,quote_time,market_zone
-BG='#0A1018';PANEL='#152330';EDGE='#293D4C';INK='#EBF3F8';MUTED='#8199AA';ACCENT='#74DDC4';UP='#FF7159';DOWN='#35D5B0';WARN='#FFB36A';FOOTER_INK='#A9BAC8'
+BG='#0A1018';PANEL='#152330';EDGE='#293D4C';INK='#EBF3F8';MUTED='#8199AA';ACCENT='#74DDC4';UP='#FF7159';DOWN='#35D5B0';WARN='#FFB36A';FOOTER_INK='#A9BAC8';PREMARKET_PANEL='#35414A'
 class View:
  def __init__(self):
   pg.font.init();self.surface=pg.Surface((320,170));self.fonts={};self.green_up=False;self.language='en'
@@ -64,12 +64,46 @@ class View:
    pg.draw.line(self.surface,ACCENT,(x-10,165),(x+10,165),2)
  def market_color(self,value):
   return UP if (value>=0) != self.green_up else DOWN
- def pre(self,q,x,y,width=140):
-  self.text('PRE',x,y,10,MUTED)
-  if q.pre_price is None or not q.pre_stamp or datetime.fromtimestamp(q.pre_stamp,market_zone(q.code)).date()!=datetime.now(market_zone(q.code)).date():self.text('--',x+30,y,11,MUTED);return
-  c=self.market_color(q.pre_percent or 0)
-  self.text(f'{q.pre_price:.3f}',x+30,y,11,c)
-  if q.pre_percent is not None:self.text(f'{q.pre_percent:+.2f}%',x+width,y,11,c,right=True)
+ def premarket_numbers(self,q):
+  zone=market_zone(q.code)
+  if q.pre_price is None or not q.pre_stamp or datetime.fromtimestamp(q.pre_stamp,zone).date()!=datetime.now(zone).date():
+   return None,None
+  return q.pre_price,q.pre_percent
+
+ def card_premarket(self,q,x,y,width):
+  price,percent=self.premarket_numbers(q)
+  band=pg.Rect(x+10,y+76,width-20,21)
+  price_text='--' if price is None else f'{price:.3f}'
+  percent_text='--' if percent is None else f'{percent:+.2f}%'
+  price_glyph=self.glyph(price_text,12,INK if price is not None else MUTED)
+  percent_glyph=self.glyph(percent_text,12,MUTED if percent is None else self.market_color(percent),True)
+  if price_glyph.get_width()+percent_glyph.get_width()+19>band.w:return 0
+  tag=self.glyph(self.tr('PRE'),10,INK)
+  tag_box=pg.Rect(0,y+7,tag.get_width()+12,16)
+  tag_box.right=band.right
+  if tag_box.left<=x+22:return 0
+  self.box(band,PREMARKET_PANEL,4)
+  self.box(tag_box,PREMARKET_PANEL,3)
+  self.surface.blit(tag,tag.get_rect(center=tag_box.center))
+  self.surface.blit(price_glyph,price_glyph.get_rect(midleft=(band.x+6,band.centery)))
+  self.surface.blit(percent_glyph,percent_glyph.get_rect(midright=(band.right-6,band.centery)))
+  return tag_box.left
+
+ def pre(self,q,x,center_y,price_right,percent_right):
+  label=self.glyph(self.tr('PRE'),10,MUTED)
+  label_box=label.get_bounding_rect()
+  self.surface.blit(label,(x-label_box.left,center_y-label_box.centery))
+  price,percent=self.premarket_numbers(q)
+  price='--' if price is None else f'{price:.3f}'
+  color=MUTED if percent is None else self.market_color(percent)
+  # Anchor each number to its own column so its sign and decimals stay visible.
+  for value,left,right in ((price,x+label_box.width+5,price_right),
+                           ('--' if percent is None else f'{percent:+.2f}%',price_right+7,percent_right)):
+   glyph=self.glyph(value,11,color)
+   glyph=glyph.subsurface(glyph.get_bounding_rect())
+   if glyph.get_width()>right-left:
+    glyph=pg.transform.scale(glyph,(right-left,glyph.get_height()))
+   self.surface.blit(glyph,glyph.get_rect(midright=(right,center_y)))
  def listing(self,codes,quotes,selected,feed=None,**status):
   feed=feed or MarketFeed();self.header('WATCHLIST',f'{selected+1 if codes else 0}/{len(codes)}',**status)
   first=selected//3*3
@@ -77,10 +111,19 @@ class View:
    q=quotes[code];phase=feed.phase(code);y=28+row*38;active=first+row==selected
    self.box((7,y,306,35),PANEL,6,ACCENT if active else None)
    self.quote_title(q,phase,15,y+2,14,112)
-   self.text(q.subtitle,15,y+19,10,MUTED,width=118,localize=False)
-   self.text('--' if q.price is None else f'{q.price:.3f}',234,y+3,18,INK if phase in ('OPEN','AUCTION') else MUTED,right=True)
-   if q.price is not None:self.pill(q.percent,241,y+5,65,24)
-   if phase=='PRE':self.pre(q,142,y+23,90)
+   price='--' if q.price is None else f'{q.price:.3f}'
+   color=INK if phase in ('OPEN','AUCTION') else MUTED
+   if phase=='PRE':
+    self.text(q.subtitle,15,y+20,10,MUTED,width=114,localize=False)
+    regular=self.glyph(price,18,color)
+    ink=regular.get_bounding_rect()
+    self.surface.blit(regular,(234-ink.right,y+11-ink.centery))
+    if q.price is not None:self.pill(q.percent,241,y+2,65,17)
+    self.pre(q,137,y+26,234,303)
+   else:
+    self.text(q.subtitle,15,y+19,10,MUTED,width=118,localize=False)
+    self.text(price,234,y+3,18,color,right=True)
+    if q.price is not None:self.pill(q.percent,241,y+5,65,24)
   self.footer({4:'Manage',5:'Heatmap',6:'Cards',7:'Details',8:'Refresh'});return self.surface
  def quote_title(self,q,phase,x,y,size,width):
   title=q.title
@@ -101,32 +144,36 @@ class View:
   selected=center%n if n else 0
   self.header('FOCUS',f'{selected+1 if n else 0}/{n}',**status)
   if n:
-   spacing=224
+   spacing=216
+   edge,accent=pg.Color(EDGE),pg.Color(ACCENT)
    for i in (range(center-1,center+2) if n>1 else [center]):
     q=quotes[codes[i%n]]
     phase=feed.phase(q.code)
     distance=abs(i-position)
     lift=max(0.,1-distance)
     lift=lift*lift*(3-2*lift)
-    width,height=194+round(28*lift),90+round(15*lift)
-    y=round(82-height/2)
+    width,height=176+round(48*lift),89+round(19*lift)
+    y=round(85-height/2-4*lift)
     x=round(160+(i-position)*spacing)-width//2
     visible=pg.Rect(x,y,width,height).clip(pg.Rect(0,y,320,height))
     if visible.width<=2:continue
     self.box((x+6,y+4,width,height),'#090E17',8)
-    self.box((x,y,width,height),PANEL,8,ACCENT if i==center else EDGE)
+    self.box((x,y,width,height),PANEL,8,edge.lerp(accent,lift))
     old_clip=self.surface.get_clip()
     self.surface.set_clip(visible.inflate(-4,-4))
     if visible.width>=112:
-     self.quote_title(q,phase,x+10,y+6,16,width-30)
+     pre_left=0
+     if phase=='PRE' and height>=99:
+      pre_left=self.card_premarket(q,x,y,width)
+     title_width=pre_left-x-23 if pre_left else width-30
+     self.quote_title(q,phase,x+10,y+6,16,title_width)
      self.text(q.subtitle,x+10,y+27,10,MUTED,width=width-20,localize=False)
      price=self.glyph('--' if q.price is None else f'{q.price:.3f}',23,INK if phase in ('OPEN','AUCTION') else MUTED)
      if price.get_width()>width-81:
       price=self.glyph('--' if q.price is None else f'{q.price:.3f}',16,INK)
-     self.surface.blit(price,price.get_rect(midleft=(x+10,y+56)))
+     self.surface.blit(price,price.get_rect(midleft=(x+(16 if pre_left else 10),y+56)))
      if q.price is not None:self.pill(q.percent,x+width-69,y+45,60,22)
-     if phase=='PRE':self.pre(q,x+10,y+78,width-20)
-     else:
+     if phase!='PRE':
       market=self.tr(q.code[:2].upper())
       state=self.tr({'OPEN':'Trading','CLOSED':'Closed','LUNCH':'Lunch','AUCTION':'Auction'}.get(phase,phase))
       self.text(f'{market} · {state}',x+10,y+79,10,MUTED)
@@ -146,10 +193,9 @@ class View:
   self.footer({4:'Back',7:'Details',8:'Tilt off' if tilt=='ON' else 'Tilt on'})
   return self.surface
 
- def heatmap(self,codes,quotes,selected,zoom=0,*,previous=None,progress=1.,origin=None,tilt='OFF',**status):
+ def heatmap(self,codes,quotes,selected,zoom=0,*,previous=None,progress=1.,origin=None,tilt='OFF',driving=False,**status):
   n=len(codes)
   self.header('WATCHLIST MAP',f'{selected+1}/{n}' if n else '',**status)
-  cols,_=heatmap_shape(n)
   left,top,wide,high=heatmap_viewport(n,selected,zoom)
   if not n:self.text('Add stocks to see your heatmap',12,70,13,MUTED)
   else:
@@ -170,52 +216,53 @@ class View:
    focus=quotes[codes[selected]]
    valid_quote=focus.price is not None and not focus.failed
    focus_change=f'{focus.percent:+.2f}%' if valid_quote else '--'
-   clip=pg.Rect(8,42,304,99)
+   clip=pg.Rect(HEATMAP_CLIP)
    old_clip=self.surface.get_clip()
    self.surface.set_clip(clip)
-   tiles=[]
-   for row in range(math.floor(top),math.ceil(top+high)):
-    for col in range(math.floor(left),math.ceil(left+wide)):
-     i=row*cols+col
-     if col>=cols or i>=n:continue
-     x0=round((col-left)*clip.width/wide)
-     y0=round((row-top)*clip.height/high)
-     w=round((col+1-left)*clip.width/wide)-x0-2
-     h=round((row+1-top)*clip.height/high)-y0-2
-     tiles.append((i,pg.Rect(clip.x+x0,clip.y+y0,w,h)))
+   tiles=heatmap_tiles(n,(left,top,wide,high))
+   focus_outline=ACCENT if tilt=='ON' and driving else INK
    # Draw the focused tile last so its edges can extend over its neighbors.
-   for i,rect in sorted(tiles,key=lambda tile:tile[0]==selected):
+   for i,tile in sorted(tiles,key=lambda tile:tile[0]==selected):
+    rect=pg.Rect(tile)
     q=quotes[codes[i]]
     if q.price is None or q.failed or q.percent==0:fill=PANEL
     else:
      tone=pg.Color(self.market_color(q.percent))
      fill=pg.Color('#222B30').lerp(tone,.26+.52*min(abs(q.percent)/5,1))
     w,h=rect.size
+    wide_quote=zoom>0 and w>=92 and h>=47 and clip.contains(rect)
     emphasis=blend if i==selected else 1-blend if i==previous else 0.
     if emphasis:
-     rect=rect.inflate(round(min(w*.22,19)*emphasis),round(min(h*.31,10)*emphasis))
+     rect=rect.inflate(round(min(w*.22,4 if wide_quote else 19)*emphasis),round(min(h*.31,4 if wide_quote else 10)*emphasis))
      if i==selected:rect.clamp_ip(clip)
-    self.box(rect,fill,2,INK if i==selected else None)
+    self.box(rect,fill,2,focus_outline if i==selected else None)
+    valid_tile=q.price is not None and not q.failed
+    tile_change=f'{q.percent:+.2f}%' if valid_tile else '--'
+    price=f'{q.price:.3f}' if valid_tile else '--'
+    if wide_quote:
+     title_left=rect.x+9
+     self.text(q.title,title_left,rect.y+2,10,INK,width=rect.w-18,localize=False)
+     pair_width=self.font(10).size(price)[0]+self.font(10,True).size(tile_change)[0]+7
+     if pair_width<=rect.w-18:
+      self.text(price,title_left,rect.y+16,10,INK)
+     self.text(tile_change,rect.right-9,rect.y+16,10,INK,True,right=True,width=rect.w-18)
+     continue
     if i!=selected and (i!=previous or not emphasis):
      if h>=16 and w>=24:
       self.text(q.title,rect.x+4,rect.y+2,10,INK,width=w-8,localize=False)
      if h>=28 and w>=40:
-      label='--' if q.price is None or q.failed else f'{q.percent:+.2f}%'
-      self.text(label,rect.x+4,rect.y+14,10,INK,True,width=w-8)
+      self.text(tile_change,rect.x+4,rect.y+14,10,INK,True,width=w-8)
      continue
     text_width=rect.w-8
     if rect.h>=14 and text_width>=16:
      self.text(q.title,rect.x+4,rect.y+2,10,INK,width=text_width,localize=False)
-    valid_tile=q.price is not None and not q.failed
-    tile_change=f'{q.percent:+.2f}%' if valid_tile else '--'
     change_width=self.font(10,True).size(tile_change)[0]
     if rect.h>=27 and text_width>=change_width:
-     self.text(tile_change,rect.x+4,rect.y+14,10,INK,True)
+     self.text(tile_change,rect.right-4,rect.y+14,10,INK,True,right=True)
      if valid_tile:
-      price=f'{q.price:.3f}'
       price_width=self.font(10).size(price)[0]
       if text_width>=change_width+price_width+8:
-       self.text(price,rect.right-4,rect.y+14,10,INK,right=True)
+       self.text(price,rect.x+4,rect.y+14,10,INK)
       elif rect.h>=40 and text_width>=price_width:
        self.text(price,rect.x+4,rect.y+26,10,INK)
    self.surface.set_clip(old_clip)
@@ -270,7 +317,7 @@ class View:
   style=self.tr('Line' if line else 'Candles')
   if daily_fallback:style=self.tr('5 daily bars')+' · '+style
   self.text(style,310,57,10,MUTED,right=True,width=108)
-  if phase=='PRE':self.pre(q,9,72,150)
+  if phase=='PRE':self.pre(q,9,79,105,159)
   top=87 if phase=='PRE' else 75
   bottom,left,right=125,42,309
   data=bars[-zoom:]

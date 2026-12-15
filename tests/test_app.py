@@ -57,6 +57,39 @@ class AppTest(unittest.TestCase):
   self.assertEqual(a.selected,cols+1)
   self.key(pg.K_6);self.assertEqual(a.page,'chart')
   self.key(pg.K_ESCAPE);self.assertEqual(a.page,'heatmap')
+ def test_heatmap_skips_premarket_jobs_at_all_zoom_levels(self):
+  a=self.app
+  codes=['usTEST'+chr(65+i) for i in range(20)]
+  a.replace_watchlist(codes)
+  a.open('heatmap')
+  with patch.object(a.feed,'phase',return_value='PRE'):
+   for zoom in (0,5):
+    a.heat_zoom=zoom
+    with patch('pocket_market.app.time.monotonic',return_value=a.heat_scan_at):
+     a.tick_jobs()
+   self.assertFalse(any(job[0][0]=='pre' for job in a.jobs.launched))
+   a.open('cards')
+   a.tick_jobs()
+   self.assertIn(('pre',codes[0]),[job[0] for job in a.jobs.launched])
+
+ def test_heatmap_defers_new_jobs_at_entry_and_during_pan_but_polls_results(self):
+  from pocket_market.domain import Quote
+  a=self.app
+  code=a.codes[0]
+  with patch('pocket_market.app.time.monotonic',return_value=1000):
+   a.open('heatmap')
+   a.tick_jobs()
+   self.assertEqual(a.jobs.launched,[])
+  with patch('pocket_market.app.time.monotonic',return_value=1000.13):
+   a.move_heatmap(1,0)
+   a.jobs.results=[(('quotes',(code,)),{code:Quote(code,price=12.5)},None)]
+   a.tick_jobs()
+   self.assertEqual(a.quotes[code].price,12.5)
+   self.assertEqual(a.jobs.launched,[])
+  with patch('pocket_market.app.time.monotonic',return_value=1000.40):
+   a.tick_jobs()
+  self.assertTrue(any(job[0][0]=='quotes' for job in a.jobs.launched))
+
  def test_heatmap_pan_resumes_from_its_visible_position(self):
   from pocket_market.layout import HEATMAP_TRANSITION_SECONDS,heatmap_levels
   a=self.app
@@ -83,6 +116,52 @@ class AppTest(unittest.TestCase):
   self.assertEqual(header,focus_header(2,1.))
   a.quotes[code].percent=2.34
   self.assertNotEqual(header,focus_header(2,1.))
+
+ def test_disabling_tilt_mid_slide_centers_the_visible_card(self):
+  a=self.app;a.open('cards');a.tilt_supported=True
+  for position,nearest in [(1.35,1),(1.65,2),(-.65,-1)]:
+   with self.subTest(position=position):
+    a.store.settings['motion']=True
+    a.position=position;a.target=position+.15
+    self.key(pg.K_8)
+    self.assertFalse(a.store.settings['motion'])
+    self.assertEqual(a.position,position)
+    self.assertEqual(a.target,nearest)
+    now=a.last_activity
+    for frame in range(18):a.tick_cards(now+(frame+1)/30,1/30)
+    self.assertEqual(a.position,nearest)
+    self.assertEqual(a.current_code(),a.codes[nearest%len(a.codes)])
+
+ def test_cards_show_intermediate_frames_after_a_keyboard_step(self):
+  a=self.app;a.open('cards')
+  a.handle_event(pg.event.Event(pg.KEYDOWN,{'key':pg.K_RIGHT}))
+  a.handle_event(pg.event.Event(pg.KEYUP,{'key':pg.K_RIGHT}))
+  now=a.last_activity
+  for frame in range(3):
+   a.tick_cards(now+(frame+1)/30,1/30)
+   self.assertGreater(a.position,0)
+   self.assertLess(a.position,1)
+  for frame in range(3,18):a.tick_cards(now+(frame+1)/30,1/30)
+  self.assertEqual(a.position,1)
+
+ def test_quick_keyboard_reverse_restarts_from_the_displayed_position(self):
+  a=self.app;a.open('cards')
+  def tap(button):
+   a.handle_event(pg.event.Event(pg.KEYDOWN,{'key':button}))
+   a.handle_event(pg.event.Event(pg.KEYUP,{'key':button}))
+  tap(pg.K_RIGHT)
+  now=a.last_activity
+  a.tick_cards(now+.075,.075)
+  a.tick_cards(now+.15,.075)
+  self.assertAlmostEqual(a.position,.5)
+  position=a.position
+  tap(pg.K_LEFT)
+  self.assertEqual(a.position,position)
+  self.assertEqual(a.target,0)
+  a.tick_cards(now+.20,.05)
+  self.assertLess(a.position,position)
+  for frame in range(1,10):a.tick_cards(now+.20+frame/30,1/30)
+  self.assertEqual(a.position,0)
 
  def test_motion_key_is_shared_but_settings_are_independent(self):
   a=self.app;a.tilt_supported=True

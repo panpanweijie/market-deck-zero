@@ -3,6 +3,7 @@ import math
 
 ESC_EXIT_SECONDS = 1.2
 HEATMAP_TRANSITION_SECONDS = .18
+HEATMAP_CLIP = (8, 42, 304, 99)
 
 def heatmap_shape(count):
     if count == 0:
@@ -30,6 +31,24 @@ def heatmap_viewport(count, selected, zoom):
 def heatmap_pan(origin, destination, progress):
     blend = progress * progress * (3 - 2 * progress)
     return tuple(start + (end - start) * blend for start,end in zip(origin,destination))
+
+
+def heatmap_tiles(count, viewport):
+    cols, _ = heatmap_shape(count)
+    left, top, wide, high = viewport
+    if not count:
+        return
+    x, y, width, height = HEATMAP_CLIP
+    for row in range(math.floor(top), math.ceil(top + high)):
+        for col in range(math.floor(left), math.ceil(left + wide)):
+            index = row * cols + col
+            if col >= cols or index >= count:
+                continue
+            x0 = round((col - left) * width / wide)
+            y0 = round((row - top) * height / high)
+            w = round((col + 1 - left) * width / wide) - x0 - 2
+            h = round((row + 1 - top) * height / high) - y0 - 2
+            yield index, (x + x0, y + y0, w, h)
 
 
 def chart_ticks(data, period):

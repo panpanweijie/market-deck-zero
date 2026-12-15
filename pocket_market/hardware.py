@@ -103,7 +103,8 @@ class Motion:
   starting=self.locked
   self.locked=False
   amount=max(0.,min(1.,(math.degrees(abs(offset))-5)/31))
-  speed=math.copysign(2.6*amount**1.55,offset)
+  boost=max(0.,(amount-.55)/.45)
+  speed=math.copysign(2.6*amount**1.55+.8*boost**2,offset)
   self.filtered=smooth_tilt_velocity(self.filtered,speed,amount,dt,starting)
   return position+self.filtered*dt
  def reset(self,position=0):
@@ -111,50 +112,132 @@ class Motion:
 
 
 class HeatmapTilt:
- """Use continuous tilt speed to cross one grid cell at a time."""
+ """Four-way grid navigation relative to the user's resting grip."""
  def __init__(self):
   self.reset()
  def reset(self):
-  self.center=None
+  self.axes=None
+  self.flat_grip=False
+  self.level_time=0.
   self.stop()
  def stop(self):
   self.direction=None
-  self.velocity=0.
-  self.travel=0.
+  self.candidate=None
+  self.pending=0.
+  self.peak=0.
+  self.last_forward=0.
+  self.repeat_in=0.
+  self.withdrawing=False
+  self.returning=False
+  self.neutral_time=0.
+  self.rest_candidate=None
+  self.leveling=False
+ @property
+ def driving(self):
+  return self.direction is not None and not self.withdrawing and self.last_forward>=1.05
+ def calibrate(self,gravity):
+  x,y,z=gravity
+  self.flat_grip=abs(z)>=.94
+  yz=math.hypot(y,z)
+  if yz<1e-6:
+   self.axes=((0.,0.,-math.copysign(1.,x)),(0.,-1.,0.))
+  else:
+   # Both screen directions lie on the plane perpendicular to resting
+   # gravity. This keeps a slightly tilted grip from mixing the two axes.
+   y_sign=-1 if self.flat_grip and z<0 else 1
+   self.axes=((yz,-x*y/yz,-x*z/yz),(0.,-y_sign*z/yz,y_sign*y/yz))
  def update(self,accel,dt,axis=0,sign=1):
-  if accel is None or math.hypot(*accel)<1e-6:
+  norm=math.hypot(*accel) if accel is not None else 0.
+  if not math.isfinite(norm) or norm<1e-6:
    self.reset();return None
-  x=accel[axis]*sign
-  y=accel[1-axis]*sign*(1 if axis==0 else -1)
-  z=accel[2]
-  angles=(math.atan2(x,math.hypot(y,z)),-math.atan2(y,z))
-  if self.center is None:self.center=angles;return None
-  roll,pitch=(math.degrees(math.remainder(angle-center,math.tau))/threshold
-              for angle,center,threshold in zip(angles,self.center,(3.,3.5)))
-  if max(abs(roll),abs(pitch))<(.60 if self.direction else 1.):
+  x=accel[axis]*sign/norm
+  y=accel[1-axis]*sign*(1 if axis==0 else -1)/norm
+  z=accel[2]/norm
+  gravity=(x,y,z)
+  sample_time=min(dt,.04)
+  if self.axes is not None and not self.flat_grip and math.hypot(x,y)<.034:
+   self.level_time+=sample_time
+   if self.level_time<.12:
+    if not self.returning:
+     self.stop()
+     self.returning=True
+    self.leveling=True
+    return None
    self.stop()
+   self.axes=None
+  else:self.level_time=0.
+  if self.axes is None:
+   self.calibrate(gravity)
    return None
+  thresholds=(2.,1.7) if self.flat_grip else (3.,3.)
+  channels=[]
+  for direction,threshold in zip(self.axes,thresholds):
+   projection=math.fsum(a*b for a,b in zip(gravity,direction))
+   angle=math.degrees(math.asin(max(-1.,min(1.,projection))))
+   channels.append(angle/threshold)
+  roll,pitch=channels
+  strength=max(abs(roll),abs(pitch))
   direction=(1 if roll>0 else -1,0) if abs(roll)>=abs(pitch) else (0,1 if pitch>0 else -1)
-  if self.direction and direction!=self.direction:
-   dx,dy=self.direction
-   if roll*dx+pitch*dy>0 and abs(abs(roll)-abs(pitch))<.25:
-    direction=self.direction
-  starting=direction!=self.direction
-  if starting:
-   self.direction=direction
-   self.velocity=0.
-   # The first step is nearer, as when a card begins moving from the center.
-   self.travel=.70
-  dx,dy=direction
-  strength=roll*dx+pitch*dy
-  amount=min(1.,max(0.,(strength-.60)/4))
-  speed=.80+2.9*amount**1.55
-  self.velocity=smooth_tilt_velocity(self.velocity,speed,amount,dt,starting)
-  self.travel+=self.velocity*dt
-  if self.travel<1:return None
-  self.travel-=1
-  return direction
+  if self.returning:
+   # Wait for a resting grip or a clearly held new tilt. A moderate
+   # rebound must not start navigation in another direction.
+   if strength<=1.18:
+    if self.rest_candidate is None or math.dist((roll,pitch),self.rest_candidate)>.20:
+     self.rest_candidate=(roll,pitch)
+     self.neutral_time=0.
+    self.neutral_time+=sample_time
+    if strength<=.90 and self.neutral_time>=.12:
+     self.stop()
+    elif self.neutral_time>=.24:
+     self.calibrate(gravity)
+     self.stop()
+   else:
+    self.rest_candidate=None
+    self.neutral_time=0.
+   # A device settling onto a surface can still be far from its old grip.
+   if self.leveling and math.hypot(x,y)>.10:self.leveling=False
+   if strength>=2.25 and not self.leveling:
+    return self.confirm_direction(direction,strength,sample_time,.22)
+   self.candidate=None
+   self.pending=0.
+   return None
 
+  if self.direction:
+   dx,dy=self.direction
+   forward=roll*dx+pitch*dy
+   self.withdrawing=forward<self.last_forward-.14
+   self.last_forward=forward
+   self.peak=max(self.peak,forward)
+   if forward<=.82 or (forward<=1.20 and self.peak-forward>=.45):
+    self.stop()
+    self.returning=True
+    return None
+   if forward<1.05 or self.withdrawing:
+    self.repeat_in=max(self.repeat_in,.28)
+    return None
+   self.repeat_in-=dt
+   if self.repeat_in>0:return None
+   # Emit a single step and start a fresh interval. A slow frame cannot
+   # accumulate a backlog of moves.
+   amount=min(1.,max(0.,(forward-1.)/4))
+   self.repeat_in=.62-.34*amount
+   return self.direction
+
+  if strength<1.:
+   self.candidate=None;self.pending=0.
+   return None
+  return self.confirm_direction(direction,strength,sample_time,.045)
+
+ def confirm_direction(self,direction,strength,sample_time,delay):
+  if direction!=self.candidate:
+   self.candidate=direction;self.pending=0.
+  self.pending+=sample_time
+  if self.pending<delay:return None
+  self.stop()
+  self.direction=direction
+  self.peak=self.last_forward=strength
+  self.repeat_in=.42
+  return self.direction
 
 
 def calibrate_tilt(neutral,left,right):

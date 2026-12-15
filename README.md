@@ -18,16 +18,24 @@ A stock watchlist for M5Stack Cardputer Zero. Browse US, Hong Kong and mainland 
 
 The screenshots use example quotes and a demo QR code.
 
+## What's new in 0.1.2
+
+- Refined four-way heatmap tilt navigation and deferred new quote requests during selection animations.
+- Improved US pre-market quote layout in the watchlist, cards, and chart. The heatmap shows regular-session quotes.
+- Improved card transitions, including returning to the center when tilt is turned off.
+
 ## Install
 
-Build the Debian package with Python 3, then copy it to the Zero and run the following command from the package directory.
+On the Zero, install or update from the [Cardputer Zero Store](https://cardputer.cc/#/apps/PWJJ) using share code **PWJJ**.
+
+To build locally, run the Python 3 build command, then copy the package to the Zero and run the following command from the directory containing the .deb. The build writes the package to `dist/`.
 
 ```sh
 python3 tools/package.py
 ```
 
 ```sh
-sudo apt install ./pocket-market-zero_0.1.1_all.deb
+sudo apt install ./pocket-market-zero_0.1.2_all.deb
 ```
 
 Open **Market Deck Zero** from the launcher. The package declares its system dependencies, including pygame, qrcode, evdev and fonts. The app uses the internet for market data and uses the IMU only when tilt navigation is enabled. Quote availability and delay depend on the data source.
@@ -84,6 +92,13 @@ python3 -m pocket_market.app --scale 3
 - 自选页按 **4** 管理，**5** 打开云图，**6** 打开卡牌，**7** 看详情，**8** 刷新。按 **1–3** 可直接打开当前页的三只股票。
 - 卡牌和云图按 **8** 分别开关体感。卡牌按 **R** 校准，云图按 **U** 刷新。详情页按 **8** 切换周期，按 **6** 切换折线或 K 线。
 - 首页按 **Tab** 打开设置。短按 **Esc** 返回，长按 **1.2 秒**回到启动器。手机扫码入口在「管理 → 手机管理自选」。
+
+### 0.1.2 更新
+
+- 优化云图四向体感，切格动画期间暂缓发起新行情请求。
+- 调整自选、卡牌和详情页的美股盘前显示。云图显示常规行情。
+- 优化卡牌切换，滑动中关闭体感会回到居中位置。
+- 商店分享码为 **PWJJ**，可直接在设备上搜索并更新。
 
 ## License
 
